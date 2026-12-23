@@ -1981,7 +1981,7 @@
       height: 100%;
       background: linear-gradient(90deg, #06b6d4, #22d3ee, #67e8f9);
       transform-origin: left center;
-      animation: splashLoad 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation: splashLoad 1.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
     @keyframes splashLoad {
       from { transform: scaleX(0.05); }
@@ -1998,7 +1998,7 @@
       </svg>
     </div>
     <h2 class="splash-title">CNC 절삭조건 계산기</h2>
-    <p class="splash-sub">현장 절삭조건 · 공구 품번 검색</p>
+    <p class="splash-sub">절삭조건과 공구선정을 한번에</p>
     <div class="splash-bar-track"><div class="splash-bar-fill"></div></div>
   </div>
   <noscript><div style="padding:20px;color:#f1f5f9;font-family:sans-serif;text-align:center;">이 앱은 JavaScript가 필요합니다. 브라우저 설정에서 JavaScript를 켜주세요.</div></noscript>
@@ -6762,7 +6762,7 @@
           setTimeout(() => {
             if (sp.parentNode) sp.parentNode.removeChild(sp);
           }, 380);
-        }, 850);
+        }, 1500);
       }
 
       if (document.readyState === 'loading') {
