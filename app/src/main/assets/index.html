@@ -1919,9 +1919,88 @@
       .mode-tab svg { width: 14px; height: 14px; }
       .spindle-input-wrap { width: 132px; }
     }
+
+    /* App Launch Loading Screen (Splash Overlay) */
+    #appSplash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: #0f172a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    #appSplash.fade-out {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .splash-icon-wrap {
+      width: 78px;
+      height: 78px;
+      border-radius: 22px;
+      background: rgba(34, 211, 238, 0.12);
+      border: 1.5px solid rgba(34, 211, 238, 0.45);
+      display: grid;
+      place-items: center;
+      color: #22d3ee;
+      box-shadow: 0 0 28px rgba(34, 211, 238, 0.22);
+    }
+    .splash-gear {
+      animation: splashSpin 3.2s linear infinite;
+    }
+    @keyframes splashSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .splash-title {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #f1f5f9;
+    }
+    .splash-sub {
+      margin: -10px 0 0;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .splash-bar-track {
+      width: 150px;
+      height: 4px;
+      border-radius: 999px;
+      background: #1e293b;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    .splash-bar-fill {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #06b6d4, #22d3ee, #67e8f9);
+      transform-origin: left center;
+      animation: splashLoad 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes splashLoad {
+      from { transform: scaleX(0.05); }
+      to { transform: scaleX(1); }
+    }
   </style>
 </head>
 <body>
+  <div id="appSplash" aria-label="앱 로딩 중">
+    <div class="splash-icon-wrap" aria-hidden="true">
+      <svg class="splash-gear" width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3.5"></circle>
+        <path d="M12 2v3.2M12 18.8V22M4.93 4.93l2.26 2.26M16.81 16.81l2.26 2.26M2 12h3.2M18.8 12H22M4.93 19.07l2.26-2.26M16.81 7.19l2.26-2.26"></path>
+      </svg>
+    </div>
+    <h2 class="splash-title">CNC 절삭조건 계산기</h2>
+    <p class="splash-sub">현장 절삭조건 · 공구 품번 검색</p>
+    <div class="splash-bar-track"><div class="splash-bar-fill"></div></div>
+  </div>
   <noscript><div style="padding:20px;color:#f1f5f9;font-family:sans-serif;text-align:center;">이 앱은 JavaScript가 필요합니다. 브라우저 설정에서 JavaScript를 켜주세요.</div></noscript>
   <div class="app">
     <!-- Header -->
@@ -6673,11 +6752,27 @@
         }
       }
 
+
+      function hideAppSplash() {
+        const sp = document.getElementById('appSplash');
+        if (!sp || sp.dataset.hidden === '1') return;
+        sp.dataset.hidden = '1';
+        setTimeout(() => {
+          sp.classList.add('fade-out');
+          setTimeout(() => {
+            if (sp.parentNode) sp.parentNode.removeChild(sp);
+          }, 380);
+        }, 850);
+      }
+
       if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', boot);
+        document.addEventListener('DOMContentLoaded', () => { boot(); hideAppSplash(); });
       } else {
         boot();
+        hideAppSplash();
       }
+      // 안전장치: 예외 상황에서도 로딩 화면이 멈추지 않도록 강제 해제
+      setTimeout(hideAppSplash, 2000);
     })();
   </script>
 </body>
