@@ -11,8 +11,8 @@ android {
         applicationId = "com.cnc.cuttingcalc"
         minSdk = 24
         targetSdk = 34
-        versionCode = 7
-        versionName = "1.7"
+        versionCode = 11
+        versionName = "2.1"
     }
 
     buildTypes {

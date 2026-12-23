@@ -926,12 +926,17 @@
     }
     .troch-toggle {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
       background: var(--bg-base);
-      padding: 3px;
+      padding: 4px;
       border-radius: 10px;
       border: 1px solid var(--border);
+    }
+    @media (min-width: 540px) {
+      .troch-toggle {
+        grid-template-columns: repeat(5, 1fr);
+      }
     }
     .troch-btn {
       background: transparent;
@@ -984,9 +989,72 @@
       color: var(--text-secondary);
       line-height: 1.4;
     }
+    .troch-btn.active-roughing {
+      background: var(--amber-soft);
+      border-color: rgba(245, 158, 11, 0.65);
+      color: #fcd34d;
+    }
+    .troch-box.active-roughing {
+      border-color: rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.06);
+    }
+    .troch-box.active-roughing .troch-title {
+      color: #fcd34d;
+    }
+    .troch-chip.rough-chip.active, .troch-chip.rough-chip:hover {
+      border-color: var(--amber);
+      color: #fcd34d;
+      background: var(--amber-soft);
+    }
     .tag-troch {
       background: rgba(34, 211, 238, 0.18);
       color: var(--accent);
+    }
+    .tag-roughing {
+      background: rgba(245, 158, 11, 0.18);
+      color: #fcd34d;
+    }
+    .troch-btn.active-ramping {
+      background: rgba(167, 139, 250, 0.18);
+      border-color: rgba(167, 139, 250, 0.68);
+      color: #c4b5fd;
+    }
+    .troch-box.active-ramping {
+      border-color: rgba(167, 139, 250, 0.48);
+      background: rgba(167, 139, 250, 0.07);
+    }
+    .troch-box.active-ramping .troch-title {
+      color: #c4b5fd;
+    }
+    .troch-chip.ramp-chip.active, .troch-chip.ramp-chip:hover {
+      border-color: #a78bfa;
+      color: #c4b5fd;
+      background: rgba(167, 139, 250, 0.18);
+    }
+    .tag-ramping {
+      background: rgba(167, 139, 250, 0.18);
+      color: #c4b5fd;
+    }
+    .troch-btn.active-facemill {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(16, 185, 129, 0.68);
+      color: #6ee7b7;
+    }
+    .troch-box.active-facemill {
+      border-color: rgba(16, 185, 129, 0.48);
+      background: rgba(16, 185, 129, 0.07);
+    }
+    .troch-box.active-facemill .troch-title {
+      color: #6ee7b7;
+    }
+    .troch-chip.face-chip.active, .troch-chip.face-chip:hover {
+      border-color: #10b981;
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.18);
+    }
+    .tag-facemill {
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
     }
 
     /* Recommended Tool List */
@@ -1913,6 +1981,9 @@
       </div>
       <div class="search-examples" id="searchExamples">
         <button type="button" class="ex-chip" data-q="V7 PLUS Ø10 4날">V7 PLUS Ø10</button>
+        <button type="button" class="ex-chip" data-q="라핑 Ø12 4날">라핑 Ø12 4날</button>
+        <button type="button" class="ex-chip" data-q="램핑 Ø10 4날">램핑 Ø10 4날</button>
+        <button type="button" class="ex-chip" data-q="페이스밀 Ø63 5날">페이스밀 Ø63</button>
         <button type="button" class="ex-chip" data-q="CNMG120408 PC9030">CNMG120408 PC9030</button>
         <button type="button" class="ex-chip" data-q="SF503 Ø6 5D">SF503 Ø6 5D</button>
         <button type="button" class="ex-chip" data-q="Z-STAR Ø8 4날">Z-STAR Ø8</button>
@@ -2260,6 +2331,49 @@
           fnFactor = Math.max(0.60, 1.0 - ((1.0 - a) / 0.9) * 0.35);
         }
         return { vcFactor, fnFactor, ap: a };
+      }
+
+      function calcRampFactors(D, ap, angleDeg) {
+        const toolD = Math.max(0.1, Number(D) || 10);
+        const a = Math.max(0.3, Math.min(15.0, Number(angleDeg) || 2.0));
+        const rAp = Math.max(0.05, Math.min(2.0, (Number(ap) || 0) / toolD));
+
+        // Angle load: 2 deg is reference (1.0). Steeper angle increases axial load -> reduce Vc & fz.
+        let vcAng = 1.0 - (a - 2.0) * 0.03;
+        vcAng = Math.max(0.70, Math.min(1.10, vcAng));
+        let fzAng = 1.0 - (a - 2.0) * 0.085;
+        fzAng = Math.max(0.45, Math.min(1.20, fzAng));
+
+        // Depth load: 0.35D is reference. Deeper 1-pass ramp ap -> derate Vc & fz.
+        let vcAp = 1.0 - (rAp - 0.35) * 0.14;
+        vcAp = Math.max(0.75, Math.min(1.10, vcAp));
+        let fzAp = 1.0 - (rAp - 0.35) * 0.28;
+        fzAp = Math.max(0.55, Math.min(1.15, fzAp));
+
+        return {
+          vcFactor: Math.max(0.60, Math.min(1.18, vcAng * vcAp)),
+          fzFactor: Math.max(0.38, Math.min(1.25, fzAng * fzAp)),
+          angle: a,
+          rAp
+        };
+      }
+
+      // 소재별 페이스밀(인덱서블 정면 커터) 기본 참고값
+      function getFaceMillBase(matId, ht) {
+        const isPost = ht === 'post';
+        const table = {
+          al: { Vc: 450, fz: 0.15, ap: 2.0 },
+          s45c: isPost ? { Vc: 145, fz: 0.11, ap: 1.2 } : { Vc: 200, fz: 0.15, ap: 2.0 },
+          scm440: isPost ? { Vc: 120, fz: 0.10, ap: 1.0 } : { Vc: 170, fz: 0.13, ap: 1.8 },
+          sus304: { Vc: 135, fz: 0.12, ap: 1.5 },
+          '17-4ph': isPost ? { Vc: 95, fz: 0.09, ap: 1.0 } : { Vc: 135, fz: 0.12, ap: 1.5 },
+          sts630: isPost ? { Vc: 90, fz: 0.085, ap: 1.0 } : { Vc: 135, fz: 0.12, ap: 1.5 },
+          '15-5ph': isPost ? { Vc: 95, fz: 0.09, ap: 1.0 } : { Vc: 138, fz: 0.12, ap: 1.5 },
+          aisi440c: isPost ? { Vc: 60, fz: 0.06, ap: 0.4 } : { Vc: 125, fz: 0.11, ap: 1.5 },
+          ti64: isPost ? { Vc: 42, fz: 0.07, ap: 0.8 } : { Vc: 55, fz: 0.09, ap: 1.0 },
+          copper: { Vc: 300, fz: 0.15, ap: 2.0 }
+        };
+        return Object.assign({}, table[matId] || table.s45c);
       }
 
       // Starting reference values for coated carbide tools (코팅 초경 기준 시작 참고값)
@@ -3083,6 +3197,291 @@
           tip: '한국야금(KORLOY) 2026 로테이팅 카탈로그 주력 초경 엔드밀. 고경도용(Super Endmill For HD)까지 폭넓게 대응.'
         },
 
+        // ===== MILLING: ROUGHING ENDMILL (라핑 파형날) =====
+        {
+          id: 'yg1_k2_rough',
+          mode: 'mill',
+          strategies: ['roughing'],
+          brand: 'YG-1',
+          brandClass: 'b-yg1',
+          origin: 'domestic',
+          name: 'K-2 / V7 INOX 라핑 (파형날 초경)',
+          coating: 'AlTiN / AlCrN 코팅 파형날 (4~6날)',
+          mats: ['s45c', 'scm440', 'sus304', '17-4ph', 'sts630', '15-5ph', 'aisi440c', 'ti64'],
+          ht: ['pre', 'post'],
+          getParams: (matId, ht, strat, D) => {
+            if (matId === 'aisi440c' && ht === 'post') return null;
+            const map = {
+              s45c: ht === 'post' ? { Vc: 90, fz: 0.055, apF: 1.0, aeF: 0.4 } : { Vc: 135, fz: 0.075, apF: 1.2, aeF: 0.45 },
+              scm440: ht === 'post' ? { Vc: 72, fz: 0.042, apF: 1.0, aeF: 0.35 } : { Vc: 112, fz: 0.06, apF: 1.2, aeF: 0.4 },
+              sus304: { Vc: 82, fz: 0.052, apF: 1.0, aeF: 0.4 },
+              '17-4ph': ht === 'post' ? { Vc: 60, fz: 0.04, apF: 1.0, aeF: 0.35 } : { Vc: 85, fz: 0.052, apF: 1.0, aeF: 0.4 },
+              sts630: ht === 'post' ? { Vc: 58, fz: 0.038, apF: 1.0, aeF: 0.35 } : { Vc: 85, fz: 0.052, apF: 1.0, aeF: 0.4 },
+              '15-5ph': ht === 'post' ? { Vc: 60, fz: 0.04, apF: 1.0, aeF: 0.35 } : { Vc: 88, fz: 0.055, apF: 1.0, aeF: 0.4 },
+              aisi440c: { Vc: 78, fz: 0.048, apF: 1.0, aeF: 0.4 },
+              ti64: ht === 'post' ? { Vc: 34, fz: 0.032, apF: 0.8, aeF: 0.3 } : { Vc: 45, fz: 0.042, apF: 1.0, aeF: 0.35 }
+            }[matId];
+            return map ? { Vc: map.Vc, fz: map.fz, ap: roundTo(D * map.apF, 1), ae: roundTo(D * map.aeF, 1) } : null;
+          },
+          tip: '파형 칩브레이커로 칩을 잘게 분단해 절삭 부하 감소. 황삭 전용이며 벽면 정삭 여유 0.3~0.5mm 확보 권장.'
+        },
+        {
+          id: 'yg1_alu_rough',
+          mode: 'mill',
+          strategies: ['roughing'],
+          brand: 'YG-1',
+          brandClass: 'b-yg1',
+          origin: 'domestic',
+          name: 'ALU-POWER 라핑 (알루미늄 파형 3날)',
+          coating: '비코팅 / DLC 초경 3날 파형',
+          mats: ['al', 'copper'],
+          ht: ['pre', 'post'],
+          getParams: (matId, ht, strat, D) => {
+            return matId === 'al'
+              ? { Vc: 260, fz: 0.11, ap: roundTo(D * 1.5, 1), ae: roundTo(D * 0.5, 1) }
+              : { Vc: 175, fz: 0.085, ap: roundTo(D * 1.2, 1), ae: roundTo(D * 0.45, 1) };
+          },
+          tip: '알루미늄·비철 고제거율 황삭 전용 파형날. 깊은 포켓 황삭 시 칩 엉킴 방지 및 높은 MRR 확보.'
+        },
+        {
+          id: 'widin_zr_rough',
+          mode: 'mill',
+          strategies: ['roughing'],
+          brand: '위딘(WIDIN)',
+          brandClass: 'b-widin',
+          origin: 'domestic',
+          name: 'Z-STAR / R-STAR 초경 라핑 (4날 파형)',
+          coating: 'TiSiN / AlCrN 코팅 초경 파형날',
+          mats: ['s45c', 'scm440', 'sus304', '17-4ph', 'sts630', '15-5ph', 'aisi440c'],
+          ht: ['pre', 'post'],
+          getParams: (matId, ht, strat, D) => {
+            if (matId === 'aisi440c' && ht === 'post') return null;
+            const map = {
+              s45c: ht === 'post' ? { Vc: 88, fz: 0.052, apF: 1.0, aeF: 0.4 } : { Vc: 130, fz: 0.07, apF: 1.2, aeF: 0.45 },
+              scm440: ht === 'post' ? { Vc: 70, fz: 0.04, apF: 1.0, aeF: 0.35 } : { Vc: 108, fz: 0.058, apF: 1.2, aeF: 0.4 },
+              sus304: { Vc: 80, fz: 0.05, apF: 1.0, aeF: 0.4 },
+              aisi440c: { Vc: 75, fz: 0.046, apF: 1.0, aeF: 0.4 }
+            }[matId] || (ht === 'post' ? { Vc: 58, fz: 0.038, apF: 1.0, aeF: 0.35 } : { Vc: 82, fz: 0.05, apF: 1.0, aeF: 0.4 });
+            return { Vc: map.Vc, fz: map.fz, ap: roundTo(D * map.apF, 1), ae: roundTo(D * map.aeF, 1) };
+          },
+          tip: '국내 수급이 빠른 국산 가성비 초경 파형 라핑 엔드밀. 강·SUS 중황삭에서 채터링 억제 우수.'
+        },
+        {
+          id: 'jj_rough_4rf',
+          mode: 'mill',
+          strategies: ['roughing'],
+          brand: 'JJ Tools',
+          brandClass: 'b-jj',
+          origin: 'domestic',
+          name: '초경 파형 라핑 엔드밀 (4날 강/SUS)',
+          coating: 'AlTiN 코팅 초경 파형날',
+          mats: ['s45c', 'scm440', 'sus304', '17-4ph', 'sts630', '15-5ph'],
+          ht: ['pre', 'post'],
+          getParams: (matId, ht, strat, D) => {
+            const map = {
+              s45c: ht === 'post' ? { Vc: 85, fz: 0.05, apF: 1.0, aeF: 0.4 } : { Vc: 125, fz: 0.068, apF: 1.2, aeF: 0.45 },
+              scm440: ht === 'post' ? { Vc: 68, fz: 0.038, apF: 1.0, aeF: 0.35 } : { Vc: 105, fz: 0.055, apF: 1.2, aeF: 0.4 },
+              sus304: { Vc: 78, fz: 0.048, apF: 1.0, aeF: 0.4 }
+            }[matId] || (ht === 'post' ? { Vc: 56, fz: 0.036, apF: 1.0, aeF: 0.35 } : { Vc: 80, fz: 0.048, apF: 1.0, aeF: 0.4 });
+            return { Vc: map.Vc, fz: map.fz, ap: roundTo(D * map.apF, 1), ae: roundTo(D * map.aeF, 1) };
+          },
+          tip: '합리적 단가의 국산 초경 라핑 엔드밀. 깊은 황삭 및 슬롯 거친 가공용.'
+        },
+        {
+          id: 'hansong_rpro_rough',
+          mode: 'mill',
+          strategies: ['roughing'],
+          brand: '한송M&T',
+          brandClass: 'b-hansong',
+          origin: 'domestic',
+          name: 'R-PRO / X-PRO 라핑 (초경 파형 4날)',
+          coating: '고내열 AlCrN/TiSiN 코팅 파형날',
+          mats: ['s45c', 'scm440', 'sus304', '17-4ph', 'sts630', '15-5ph', 'ti64'],
+          ht: ['pre', 'post'],
+          getParams: (matId, ht, strat, D) => {
+            const map = {
+              s45c: ht === 'post' ? { Vc: 88, fz: 0.052, apF: 1.0, aeF: 0.4 } : { Vc: 128, fz: 0.07, apF: 1.2, aeF: 0.45 },
+              scm440: ht === 'post' ? { Vc: 70, fz: 0.04, apF: 1.0, aeF: 0.35 } : { Vc: 108, fz: 0.058, apF: 1.2, aeF: 0.4 },
+              sus304: { Vc: 80, fz: 0.05, apF: 1.0, aeF: 0.4 },
+              ti64: ht === 'post' ? { Vc: 32, fz: 0.03, apF: 0.8, aeF: 0.3 } : { Vc: 44, fz: 0.04, apF: 1.0, aeF: 0.35 }
+            }[matId] || (ht === 'post' ? { Vc: 58, fz: 0.038, apF: 1.0, aeF: 0.35 } : { Vc: 82, fz: 0.05, apF: 1.0, aeF: 0.4 });
+            return { Vc: map.Vc, fz: map.fz, ap: roundTo(D * map.apF, 1), ae: roundTo(D * map.aeF, 1) };
+          },
+          tip: '한송M&T 카탈로그 국산 초경 라핑 라인. 강·난삭재 대량 칩 배출 및 진동 억제에 유리.'
+        },
+        {
+          id: 'korloy_srm_rough',
+          mode: 'mill',
+          strategies: ['roughing'],
+          brand: '코오로이',
+          brandClass: 'b-korloy',
+          origin: 'domestic',
+          name: 'Super Roughing Endmill (초경 라핑)',
+          coating: 'PVD 고내열 코팅 파형날',
+          mats: ['s45c', 'scm440', 'sus304', '17-4ph', 'sts630', '15-5ph', 'al', 'copper'],
+          ht: ['pre', 'post'],
+          getParams: (matId, ht, strat, D) => {
+            if (matId === 'al') return { Vc: 245, fz: 0.105, ap: roundTo(D * 1.5, 1), ae: roundTo(D * 0.5, 1) };
+            if (matId === 'copper') return { Vc: 170, fz: 0.08, ap: roundTo(D * 1.2, 1), ae: roundTo(D * 0.45, 1) };
+            const map = {
+              s45c: ht === 'post' ? { Vc: 90, fz: 0.054, apF: 1.0, aeF: 0.4 } : { Vc: 132, fz: 0.072, apF: 1.2, aeF: 0.45 },
+              scm440: ht === 'post' ? { Vc: 72, fz: 0.042, apF: 1.0, aeF: 0.35 } : { Vc: 110, fz: 0.06, apF: 1.2, aeF: 0.4 },
+              sus304: { Vc: 82, fz: 0.05, apF: 1.0, aeF: 0.4 }
+            }[matId] || (ht === 'post' ? { Vc: 60, fz: 0.04, apF: 1.0, aeF: 0.35 } : { Vc: 84, fz: 0.052, apF: 1.0, aeF: 0.4 });
+            return { Vc: map.Vc, fz: map.fz, ap: roundTo(D * map.apF, 1), ae: roundTo(D * map.aeF, 1) };
+          },
+          tip: '한국야금(KORLOY) 초경 라핑 엔드밀. 깊은 절입에서도 부하가 안정적이며 국내 재고 수급 우수.'
+        },
+        {
+          id: 'iscar_rough_chatterfree',
+          mode: 'mill',
+          strategies: ['roughing'],
+          brand: 'ISCAR',
+          brandClass: 'b-iscar',
+          origin: 'import',
+          name: 'ChatterFree Roughing (파형 4~5날)',
+          coating: 'IC900 PVD 코팅 파형날',
+          mats: ['s45c', 'scm440', 'sus304', '17-4ph', 'sts630', '15-5ph', 'ti64'],
+          ht: ['pre', 'post'],
+          getParams: (matId, ht, strat, D) => {
+            const map = {
+              s45c: ht === 'post' ? { Vc: 92, fz: 0.055, apF: 1.0, aeF: 0.4 } : { Vc: 138, fz: 0.075, apF: 1.2, aeF: 0.45 },
+              scm440: ht === 'post' ? { Vc: 74, fz: 0.042, apF: 1.0, aeF: 0.35 } : { Vc: 115, fz: 0.06, apF: 1.2, aeF: 0.4 },
+              sus304: { Vc: 85, fz: 0.052, apF: 1.0, aeF: 0.4 },
+              ti64: ht === 'post' ? { Vc: 35, fz: 0.032, apF: 0.8, aeF: 0.3 } : { Vc: 48, fz: 0.042, apF: 1.0, aeF: 0.35 }
+            }[matId] || (ht === 'post' ? { Vc: 62, fz: 0.04, apF: 1.0, aeF: 0.35 } : { Vc: 86, fz: 0.052, apF: 1.0, aeF: 0.4 });
+            return { Vc: map.Vc, fz: map.fz, ap: roundTo(D * map.apF, 1), ae: roundTo(D * map.aeF, 1) };
+          },
+          tip: '부등분할 + 파형날 조합으로 장비 강성이 낮은 환경에서도 깊은 황삭과 홈가공 안정성 우수.'
+        },
+        {
+          id: 'osg_uvx_rough',
+          mode: 'mill',
+          strategies: ['roughing'],
+          brand: 'OSG',
+          brandClass: 'b-osg',
+          origin: 'import',
+          name: 'UVX-TI / WXL 라핑 (난삭재 파형)',
+          coating: 'FX / WXL 내열 코팅 초경 파형날',
+          mats: ['sus304', '17-4ph', 'sts630', '15-5ph', 'ti64', 's45c', 'scm440'],
+          ht: ['pre', 'post'],
+          getParams: (matId, ht, strat, D) => {
+            const map = {
+              s45c: ht === 'post' ? { Vc: 92, fz: 0.055, apF: 1.0, aeF: 0.4 } : { Vc: 135, fz: 0.072, apF: 1.2, aeF: 0.45 },
+              scm440: ht === 'post' ? { Vc: 74, fz: 0.042, apF: 1.0, aeF: 0.35 } : { Vc: 112, fz: 0.06, apF: 1.2, aeF: 0.4 },
+              sus304: { Vc: 86, fz: 0.052, apF: 1.0, aeF: 0.4 },
+              ti64: ht === 'post' ? { Vc: 36, fz: 0.034, apF: 0.8, aeF: 0.3 } : { Vc: 48, fz: 0.044, apF: 1.0, aeF: 0.35 }
+            }[matId] || (ht === 'post' ? { Vc: 62, fz: 0.04, apF: 1.0, aeF: 0.35 } : { Vc: 88, fz: 0.054, apF: 1.0, aeF: 0.4 });
+            return { Vc: map.Vc, fz: map.fz, ap: roundTo(D * map.apF, 1), ae: roundTo(D * map.aeF, 1) };
+          },
+          tip: '티타늄·SUS·PH계 스테인리스 중황삭 특화 라핑 엔드밀. 칩 분단성과 내열성이 뛰어남.'
+        },
+
+        // ===== MILLING: FACE MILL (페이스밀 / 정면 커터) =====
+        {
+          id: 'korloy_rm4_facemill',
+          mode: 'mill',
+          strategies: ['facemill'],
+          brand: '코오로이',
+          brandClass: 'b-korloy',
+          origin: 'domestic',
+          name: 'Rich Mill RM4 / FM45 (45° 페이스밀)',
+          coating: 'SEMT/SEKT 인서트 · PC5300 / NC5330',
+          mats: ['s45c', 'scm440', 'sus304', '17-4ph', 'sts630', '15-5ph', 'aisi440c', 'ti64'],
+          ht: ['pre', 'post'],
+          getParams: (matId, ht, strat, D) => {
+            if (matId === 'aisi440c' && ht === 'post') return { Vc: 65, fz: 0.065, ap: 0.4, ae: roundTo(D * 0.65, 1) };
+            const b = getFaceMillBase(matId, ht);
+            return { Vc: roundTo(b.Vc * 1.02, 0), fz: roundTo(b.fz * 1.12, 3), ap: b.ap, ae: roundTo(D * 0.7, 1) };
+          },
+          tip: '45° 진입각으로 절삭 충격이 적고 칩씨닝 효과로 고이송 가능. 국내 공구상 즉시 수급되는 국산 주력 페이스밀.'
+        },
+        {
+          id: 'korloy_ams_facemill',
+          mode: 'mill',
+          strategies: ['facemill'],
+          brand: '코오로이',
+          brandClass: 'b-korloy',
+          origin: 'domestic',
+          name: 'AMS / APKT 90° 직각 페이스밀',
+          coating: 'APKT/APMT 인서트 · PC5300 / H01',
+          mats: ['al', 'copper', 's45c', 'scm440', 'sus304', '17-4ph', 'sts630', '15-5ph'],
+          ht: ['pre', 'post'],
+          getParams: (matId, ht, strat, D) => {
+            const b = getFaceMillBase(matId, ht);
+            return { Vc: roundTo(b.Vc * 0.94, 0), fz: roundTo(b.fz * 0.92, 3), ap: b.ap, ae: roundTo(D * 0.65, 1) };
+          },
+          tip: '90° 직각 단차·벽면 및 평면 겸용 페이스밀. 알루미늄(H01)부터 강·SUS(PC5300)까지 범용 대응.'
+        },
+        {
+          id: 'taegutec_chaseocto_facemill',
+          mode: 'mill',
+          strategies: ['facemill'],
+          brand: '대구텍',
+          brandClass: 'b-taegutec',
+          origin: 'domestic',
+          name: 'ChaseOcto / Chase2Mill (45°·90° 커터)',
+          coating: '8코너/양면 인서트 · TT9080 / TT8020',
+          mats: ['s45c', 'scm440', 'sus304', '17-4ph', 'sts630', '15-5ph', 'aisi440c', 'ti64'],
+          ht: ['pre', 'post'],
+          getParams: (matId, ht, strat, D) => {
+            const b = getFaceMillBase(matId, ht);
+            return { Vc: roundTo(b.Vc * 1.05, 0), fz: roundTo(b.fz * 1.15, 3), ap: b.ap, ae: roundTo(D * 0.7, 1) };
+          },
+          tip: '양면 8코너 경제형 45° 정면 커터. 코너당 단가가 낮고 수급이 빨라 국내 현장 가성비 최상.'
+        },
+        {
+          id: 'yg1_facemill_45',
+          mode: 'mill',
+          strategies: ['facemill'],
+          brand: 'YG-1',
+          brandClass: 'b-yg1',
+          origin: 'domestic',
+          name: 'YG Mill 45° / 90° 페이스밀',
+          coating: 'SEKT / APKT · YG602 / YG100(비철)',
+          mats: ['al', 'copper', 's45c', 'scm440', 'sus304', '17-4ph', 'sts630', '15-5ph'],
+          ht: ['pre', 'post'],
+          getParams: (matId, ht, strat, D) => {
+            const b = getFaceMillBase(matId, ht);
+            return { Vc: roundTo(b.Vc * 1.0, 0), fz: roundTo(b.fz * 1.05, 3), ap: b.ap, ae: roundTo(D * 0.7, 1) };
+          },
+          tip: '알루미늄·비철(YG100) 및 탄소강·SUS(YG602) 폭넓게 대응하는 와이지원 인덱서블 정면 커터.'
+        },
+        {
+          id: 'iscar_heliocto_facemill',
+          mode: 'mill',
+          strategies: ['facemill'],
+          brand: 'ISCAR',
+          brandClass: 'b-iscar',
+          origin: 'import',
+          name: 'HeliOcto / HeliMill (45°·90° 커터)',
+          coating: 'OFMT / APKT · IC830 / IC928',
+          mats: ['s45c', 'scm440', 'sus304', '17-4ph', 'sts630', '15-5ph', 'ti64'],
+          ht: ['pre', 'post'],
+          getParams: (matId, ht, strat, D) => {
+            const b = getFaceMillBase(matId, ht);
+            return { Vc: roundTo(b.Vc * 1.05, 0), fz: roundTo(b.fz * 1.15, 3), ap: b.ap, ae: roundTo(D * 0.7, 1) };
+          },
+          tip: '부드러운 절삭감과 8코너 경제성을 갖춘 이스카 대표 정면 커터. IC830은 강·SUS 단속 가공 안정성 우수.'
+        },
+        {
+          id: 'sandvik_cm245_facemill',
+          mode: 'mill',
+          strategies: ['facemill'],
+          brand: 'Sandvik',
+          brandClass: 'b-sandvik',
+          origin: 'import',
+          name: 'CoroMill 245 / 390 (고효율 커터)',
+          coating: 'R245 / R390 · GC1130 / GC4330',
+          mats: ['s45c', 'scm440', 'sus304', '17-4ph', 'sts630', '15-5ph', 'al', 'copper', 'ti64'],
+          ht: ['pre', 'post'],
+          getParams: (matId, ht, strat, D) => {
+            const b = getFaceMillBase(matId, ht);
+            return { Vc: roundTo(b.Vc * 1.08, 0), fz: roundTo(b.fz * 1.18, 3), ap: b.ap, ae: roundTo(D * 0.7, 1) };
+          },
+          tip: 'CoroMill 245(45°)는 저부하 고속 평면가공 및 경면 정삭, CoroMill 390(90°)은 직각 단차·포켓 겸용.'
+        },
+
         // ===== TURNING =====
         {
           id: 'iscar_ic908_turn',
@@ -3480,6 +3879,22 @@
         dine_aurora_mill: { codes: 'AURORA-2F / 3F (DLC)', aliases: ['다인', '다인정공', 'dine', 'aurora', '오로라', 'dlc', '알루미늄엔드밀'] },
         korloy_sqm_mill: { codes: 'SQM4 / UE4 / SEHD (Super Endmill)', aliases: ['코오로이', '한국야금', 'korloy', 'sqm', 'ue4', 'sehd', 'super endmill'] },
 
+        yg1_k2_rough: { codes: 'E5075 / EM870 / K-2 Roughing', aliases: ['와이지원', '라핑', '파형', 'roughing', 'k-2', 'k2', 'e5075', 'em870', '라핑엔드밀'] },
+        yg1_alu_rough: { codes: 'E5049 / ALU-Roughing (3날 파형)', aliases: ['와이지원', '알루미늄라핑', '라핑', '파형', 'roughing', 'e5049', '3날라핑'] },
+        widin_zr_rough: { codes: 'ZR404 / RS404 (Z-STAR 라핑)', aliases: ['위딘', 'widin', '라핑', '파형', 'roughing', 'zr404', 'rs404', 'r-star', '라핑엔드밀'] },
+        jj_rough_4rf: { codes: '4RF / CRF (초경 라핑 4날)', aliases: ['제이제이', 'jjtools', '라핑', '파형', 'roughing', '4rf', 'crf', '라핑엔드밀'] },
+        hansong_rpro_rough: { codes: 'R-PRO / REM4 (초경 라핑)', aliases: ['한송', '한송m&t', 'hansong', '라핑', '파형', 'roughing', 'r-pro', 'rpro', 'rem4', '라핑엔드밀'] },
+        korloy_srm_rough: { codes: 'SRM4 / RME4 (Super Roughing)', aliases: ['코오로이', '한국야금', 'korloy', '라핑', '파형', 'roughing', 'srm4', 'rme4', '라핑엔드밀'] },
+        iscar_rough_chatterfree: { codes: 'EC-E4L / EFS-R · IC900 (라핑)', aliases: ['이스카', 'iscar', '라핑', '파형', 'roughing', 'ec-e4l', 'efs-r', 'ic900', '채터프리라핑'] },
+        osg_uvx_rough: { codes: 'UVX-TI-4FL / WXL-CR (라핑)', aliases: ['오에스지', 'osg', '라핑', '파형', 'roughing', 'uvx', 'uvx-ti', 'wxl', '티타늄라핑'] },
+
+        korloy_rm4_facemill: { codes: 'RM4 / FM45 · SEMT13T3 / PC5300', aliases: ['코오로이', '한국야금', 'korloy', '페이스밀', '정면커터', '커터', 'facemill', 'rm4', 'fm45', 'semt', 'sekt', 'pc5300', 'nc5330'] },
+        korloy_ams_facemill: { codes: 'AMS / APKT1604 · PC5300 / H01', aliases: ['코오로이', '한국야금', 'korloy', '페이스밀', '정면커터', '직각커터', 'facemill', 'ams', 'apkt', 'apmt', 'pc5300', 'h01'] },
+        taegutec_chaseocto_facemill: { codes: 'ChaseOcto / 4NKT / ONMU · TT9080', aliases: ['대구텍', 'taegutec', '페이스밀', '정면커터', '커터', 'facemill', 'chaseocto', 'chase2mill', 'onmu', '4nkt', 'tt9080', 'tt8020'] },
+        yg1_facemill_45: { codes: 'SEKT1204 / APKT1604 · YG602/YG100', aliases: ['와이지원', 'yg1', '페이스밀', '정면커터', '커터', 'facemill', 'sekt', 'apkt', 'yg602', 'yg100'] },
+        iscar_heliocto_facemill: { codes: 'OFMT07T3 / APKT · IC830 / IC928', aliases: ['이스카', 'iscar', '페이스밀', '정면커터', '커터', 'facemill', 'heliocto', 'helimill', 'ofmt', 'apkt', 'ic830', 'ic928'] },
+        sandvik_cm245_facemill: { codes: 'R245-12T3 / R390-11T3 · GC1130', aliases: ['샌드빅', 'sandvik', '페이스밀', '정면커터', '커터', 'facemill', 'coromill', '245', '390', 'r245', 'r390', 'gc1130', 'gc4330'] },
+
         iscar_ic908_turn: { codes: 'CNMG / WNMG / VNMG / DCMT · IC908', aliases: ['이스카', 'ic907', 'ic908', 'cnmg', 'wnmg', 'vnmg', 'dnmg', 'tnmg', 'ccmt', 'dcmt'] },
         sandvik_gc4325: { codes: 'CNMG / WNMG / DNMG · GC4325/1125', aliases: ['샌드빅', 'gc4325', 'gc4425', 'gc1125', 'cnmg', 'wnmg', 'dnmg', 'tnmg', 'dcmt'] },
         kyocera_cbn_turn: { codes: 'CNGA / DNGA / VNGA · KBN510/CA510', aliases: ['교세라', 'kyocera', 'kbn', 'kbn510', 'ca510', 'cbn', 'cnga', 'dnga', '고경도'] },
@@ -3514,6 +3929,10 @@
           cutStage: 'rough',
           millStrategy: 'normal',
           trochAePct: 10,
+          roughMode: 'side',
+          faceLeadAngle: 45,
+          lastEndmillD: 10.0,
+          lastEndmillZ: 4,
           selectedToolId: null,
           selectedToolName: '',
           toolOriginFilter: 'all',
@@ -3525,7 +3944,7 @@
           searchZ: 4,
           maxRpm: 20000,
           drill: { D: 6.0, L: 24.0, Vc: 70, fn: 0.10, N: 3714, F: 371 },
-          mill: { D: 10.0, Z: 4, Vc: 130, fz: 0.05, ap: 5.0, ae: 3.0, N: 4138, F: 828 },
+          mill: { D: 10.0, Z: 4, Vc: 130, fz: 0.05, ap: 5.0, ae: 3.0, rampAngle: 2.0, N: 4138, F: 828 },
           turn: { D: 40.0, Vc: 180, fn: 0.20, ap: 1.5, N: 1432, F: 286 },
           groove: {
             D: 13.0,
@@ -3550,6 +3969,7 @@
       let lastAutoCompMsg = '';
       const compBase = {
         mill: { normVc: 130, normFz: 0.05, refVc: 130, refFz: 0.05 },
+        ramp: { normVc: 114, normFz: 0.0325, refVc: 114, refFz: 0.0325, refLen: 100.0 },
         turn: { normVc: 180, normFn: 0.20, refVc: 180, refFn: 0.20 }
       };
 
@@ -3562,6 +3982,16 @@
             normFz: f.fzFactor > 0 ? num(m.fz) / f.fzFactor : num(m.fz),
             refVc: num(m.Vc),
             refFz: num(m.fz)
+          };
+          const rf = calcRampFactors(m.D, m.ap, m.rampAngle || 2.0);
+          const tanA = Math.tan((rf.angle * Math.PI) / 180);
+          const curLen = (num(m.ap) > 0 && tanA > 0) ? (num(m.ap) / tanA) : Math.max(20, num(m.D) * 8);
+          compBase.ramp = {
+            normVc: rf.vcFactor > 0 ? num(m.Vc) / rf.vcFactor : num(m.Vc),
+            normFz: rf.fzFactor > 0 ? num(m.fz) / rf.fzFactor : num(m.fz),
+            refVc: num(m.Vc),
+            refFz: num(m.fz),
+            refLen: Math.max(5, Math.min(2000, curLen))
           };
         }
         if (mode === 'turn' || !mode) {
@@ -3587,10 +4017,50 @@
         box._flashTimer = setTimeout(() => box.classList.remove('auto-flash'), 480);
       }
 
-      function applyAutoCompForCurrentMode() {
+      function applyAutoCompForCurrentMode(changedKey) {
         if (!state.autoComp || state.direction !== 'forward') return false;
         if (state.mode === 'mill') {
           const m = state.mill;
+          if (state.millStrategy === 'ramping') {
+            if (num(m.D) <= 0) return false;
+            const refLen = compBase.ramp.refLen || Math.max(20, num(m.D) * 8);
+            if (changedKey === 'rampAngle') {
+              const ang = Math.max(0.3, Math.min(15.0, num(m.rampAngle) || 2.0));
+              const newAp = Math.max(0.1, Math.min(roundTo(num(m.D) * 1.5, 2), roundTo(refLen * Math.tan((ang * Math.PI) / 180), 2)));
+              m.ap = newAp;
+              const inpAp = document.getElementById('inp_ap');
+              if (inpAp) { inpAp.value = newAp; flashInputBox('ap'); }
+              // Update quick ramp angle chip highlight
+              document.querySelectorAll('#millStrategyBar [data-ramp-angle]').forEach(btn => {
+                btn.classList.toggle('active', Math.abs(Number(btn.dataset.rampAngle) - ang) < 0.05);
+              });
+            } else if (changedKey === 'ap') {
+              const curAp = Math.max(0.05, num(m.ap));
+              const rawAng = (Math.atan(curAp / refLen) * 180) / Math.PI;
+              const newAng = Math.max(0.3, Math.min(10.0, roundTo(rawAng, 1)));
+              m.rampAngle = newAng;
+              const inpAng = document.getElementById('inp_rampAngle');
+              if (inpAng) { inpAng.value = newAng; flashInputBox('rampAngle'); }
+              document.querySelectorAll('#millStrategyBar [data-ramp-angle]').forEach(btn => {
+                btn.classList.toggle('active', Math.abs(Number(btn.dataset.rampAngle) - newAng) < 0.05);
+              });
+            }
+            const rf = calcRampFactors(m.D, m.ap, m.rampAngle || 2.0);
+            const newVc = Math.max(5, roundTo(compBase.ramp.normVc * rf.vcFactor, 1));
+            const newFz = Math.max(0.002, roundTo(compBase.ramp.normFz * rf.fzFactor, 4));
+            m.Vc = newVc;
+            m.fz = newFz;
+            const inpVc = document.getElementById('inp_Vc');
+            const inpFz = document.getElementById('inp_fz');
+            if (inpVc) { inpVc.value = newVc; flashInputBox('Vc'); }
+            if (inpFz) { inpFz.value = newFz; flashInputBox('fz'); }
+            const vcPct = compBase.ramp.refVc > 0 ? Math.round(((newVc / compBase.ramp.refVc) - 1) * 100) : 0;
+            const fzPct = compBase.ramp.refFz > 0 ? Math.round(((newFz / compBase.ramp.refFz) - 1) * 100) : 0;
+            const vcSign = vcPct >= 0 ? '+' + vcPct : String(vcPct);
+            const fzSign = fzPct >= 0 ? '+' + fzPct : String(fzPct);
+            lastAutoCompMsg = `진입각 ${fmtDec(m.rampAngle, 1)}° ↔ 깊이 ${fmtDec(m.ap, 2)}mm (스트로크 ${fmtDec(refLen, 0)}mm 기준) → Vc ${vcSign}% / fz ${fzSign}% 자동 반영`;
+            return true;
+          }
           if (num(m.D) <= 0 || num(m.ap) <= 0 || num(m.ae) <= 0) return false;
           const f = calcMillFactors(m.D, m.ap, m.ae);
           const newVc = Math.max(5, roundTo(compBase.mill.normVc * f.vcFactor, 1));
@@ -3642,10 +4112,13 @@
         }
         bar.classList.remove('hidden');
         const isOn = !!state.autoComp;
-        const title = state.mode === 'mill' ? 'ap·ae 연동 자동 보정' : '절입량(ap) 연동 자동 보정';
-        const defaultSub = state.mode === 'mill'
-          ? (isOn ? 'ap·ae 조절 시 칩씨닝 및 부하에 맞춰 Vc·fz(RPM·F)가 자동 갱신됩니다.' : '꺼짐: ap·ae를 바꿔도 Vc·fz는 고정되고 MRR만 재계산됩니다.')
-          : (isOn ? 'ap 조절 시 절삭 부하에 맞춰 Vc·fn(RPM·F)가 자동 갱신됩니다.' : '꺼짐: ap를 바꿔도 Vc·fn은 고정되고 MRR만 재계산됩니다.');
+        const isRamp = state.mode === 'mill' && state.millStrategy === 'ramping';
+        const title = isRamp ? '진입각(α) ↔ 깊이(ap) 연동 자동 보정' : state.mode === 'mill' ? 'ap·ae 연동 자동 보정' : '절입량(ap) 연동 자동 보정';
+        const defaultSub = isRamp
+          ? (isOn ? '진입각(α) 또는 1회 램핑 깊이(ap)를 조절하면 서로 연동되고 Vc·fz(RPM·F)도 자동 보정됩니다.' : '꺼짐: 진입각과 깊이를 독립 입력하며 램핑 거리·피치만 재계산됩니다.')
+          : state.mode === 'mill'
+            ? (isOn ? 'ap·ae 조절 시 칩씨닝 및 부하에 맞춰 Vc·fz(RPM·F)가 자동 갱신됩니다.' : '꺼짐: ap·ae를 바꿔도 Vc·fz는 고정되고 MRR만 재계산됩니다.')
+            : (isOn ? 'ap 조절 시 절삭 부하에 맞춰 Vc·fn(RPM·F)가 자동 갱신됩니다.' : '꺼짐: ap를 바꿔도 Vc·fn은 고정되고 MRR만 재계산됩니다.');
         const subText = (isOn && lastAutoCompMsg) ? lastAutoCompMsg : defaultSub;
         bar.innerHTML = `
           <div class="autocomp-bar ${isOn ? 'on' : ''}">
@@ -3707,7 +4180,7 @@
           timeLabel: typeof item.timeLabel === 'string' ? item.timeLabel : '',
           heatState: (item.heatState === 'pre' || item.heatState === 'post') ? item.heatState : null,
           cutStage: ['rough', 'semi', 'finish'].includes(item.cutStage) ? item.cutStage : null,
-          millStrategy: (item.millStrategy === 'normal' || item.millStrategy === 'trochoidal') ? item.millStrategy : null,
+          millStrategy: ['normal', 'roughing', 'trochoidal', 'ramping', 'facemill'].includes(item.millStrategy) ? item.millStrategy : null,
           trochAePct: Number.isFinite(Number(item.trochAePct)) ? Number(item.trochAePct) : null,
           selectedToolId: typeof item.selectedToolId === 'string' ? item.selectedToolId : null,
           selectedToolName: typeof item.selectedToolName === 'string' ? item.selectedToolName : '',
@@ -3751,7 +4224,9 @@
               if (MATERIALS.some(m => m.id === ps.materialId)) state.materialId = ps.materialId;
               if (ps.heatState === 'pre' || ps.heatState === 'post') state.heatState = ps.heatState;
               if (['rough', 'semi', 'finish'].includes(ps.cutStage)) state.cutStage = ps.cutStage;
-              if (ps.millStrategy === 'normal' || ps.millStrategy === 'trochoidal') state.millStrategy = ps.millStrategy;
+              if (['normal', 'roughing', 'trochoidal', 'ramping', 'facemill'].includes(ps.millStrategy)) state.millStrategy = ps.millStrategy;
+              if ([45, 90, 15].includes(Number(ps.faceLeadAngle))) state.faceLeadAngle = Number(ps.faceLeadAngle);
+              if (['side', 'heavy', 'slot'].includes(ps.roughMode)) state.roughMode = ps.roughMode;
               const pct = Number(ps.trochAePct);
               if (Number.isFinite(pct) && pct > 0 && pct <= 50) state.trochAePct = pct;
               if (typeof ps.selectedToolId === 'string' && ps.selectedToolId) state.selectedToolId = ps.selectedToolId;
@@ -3874,7 +4349,14 @@
           const ctRoot = rRatio > 0 && rRatio < 0.5 ? Math.sqrt(1 - Math.pow(1 - 2 * rRatio, 2)) : 1;
           const kCt = ctRoot > 0 ? 1 / ctRoot : 1;
           const hex = fz * ctRoot;
-          return { D, Vc, N, F, fn, fz, MRR, LD, aeRatio, kCt, hex };
+          const rampAngle = Math.max(0.1, Math.min(45, num(data.rampAngle) || 2.0));
+          const rampRad = (rampAngle * Math.PI) / 180;
+          const tanA = Math.tan(rampRad);
+          const rampLen = (ap > 0 && tanA > 0) ? ap / tanA : 0;
+          const helicalDh = D * 1.5;
+          const helicalPitch = (D > 0 && tanA > 0) ? Math.PI * (helicalDh - D) * tanA : 0;
+          const helicalCenterF = helicalDh > 0 ? F * ((helicalDh - D) / helicalDh) : F;
+          return { D, Vc, N, F, fn, fz, MRR, LD, aeRatio, kCt, hex, rampAngle, rampLen, helicalDh, helicalPitch, helicalCenterF };
         } else if (mode === 'turn') {
           const ap = Math.max(0, num(data.ap));
           if (direction === 'forward') {
@@ -4044,20 +4526,69 @@
           millBar.innerHTML = '';
         } else {
           const isTroch = state.millStrategy === 'trochoidal';
+          const isRough = state.millStrategy === 'roughing';
+          const isRamp = state.millStrategy === 'ramping';
+          const isFace = state.millStrategy === 'facemill';
+          const rMode = state.roughMode || 'side';
+          const curRampA = num(state.mill.rampAngle) || 2.0;
+          const curLead = Number(state.faceLeadAngle) || 45;
+          const curFaceD = Math.round(num(state.mill.D));
           const mat = MATERIALS.find(m => m.id === state.materialId) || MATERIALS[1];
           const matSpec = getMatSpec(mat, state.heatState);
           const recAp = (matSpec.troch && matSpec.troch.apFactor) || (matSpec.highHard ? 1.0 : matSpec.hard ? 1.5 : 2.0);
           millBar.classList.remove('hidden');
           millBar.innerHTML = `
-            <div class="troch-box ${isTroch ? 'active' : ''}">
+            <div class="troch-box ${isTroch ? 'active' : isRough ? 'active-roughing' : isRamp ? 'active-ramping' : isFace ? 'active-facemill' : ''}">
               <div class="troch-head">
-                <span class="troch-title">가공 방식 (밀링 전략)</span>
-                <span style="font-size:10.5px; color:var(--text-muted);">${isTroch ? 'YG-1·ISCAR·Sandvik·JJ 기준' : '일반 포켓·윤곽 기준'}</span>
+                <span class="troch-title">가공 방식 · 공구 타입</span>
+                <span style="font-size:10.5px; color:var(--text-muted);">${isTroch ? '고속 저절입 HEM' : isRough ? '파형날 칩브레이커 황삭' : isRamp ? '경사·헬리컬 진입 가공' : isFace ? '인덱서블 정면 커터' : '일반 평엔드밀 표준'}</span>
               </div>
               <div class="troch-toggle" role="group" aria-label="밀링 가공 방식 선택">
-                <button type="button" class="troch-btn ${!isTroch ? 'active-normal' : ''}" data-mill-strategy="normal">일반 밀링 (표준)</button>
-                <button type="button" class="troch-btn ${isTroch ? 'active-troch' : ''}" data-mill-strategy="trochoidal">트로코이달 밀링 (HEM)</button>
+                <button type="button" class="troch-btn ${(!isTroch && !isRough && !isRamp && !isFace) ? 'active-normal' : ''}" data-mill-strategy="normal">일반 밀링</button>
+                <button type="button" class="troch-btn ${isRough ? 'active-roughing' : ''}" data-mill-strategy="roughing">라핑 (파형)</button>
+                <button type="button" class="troch-btn ${isTroch ? 'active-troch' : ''}" data-mill-strategy="trochoidal">트로코이달</button>
+                <button type="button" class="troch-btn ${isRamp ? 'active-ramping' : ''}" data-mill-strategy="ramping">램핑 (진입)</button>
+                <button type="button" class="troch-btn ${isFace ? 'active-facemill' : ''}" data-mill-strategy="facemill">페이스밀</button>
               </div>
+              ${isFace ? `
+                <div class="troch-chips">
+                  <button type="button" class="troch-chip face-chip ${curLead === 45 ? 'active' : ''}" data-face-lead="45">45° 범용 (SEKT/SEMT)</button>
+                  <button type="button" class="troch-chip face-chip ${curLead === 90 ? 'active' : ''}" data-face-lead="90">90° 직각 (APKT/APMT)</button>
+                  <button type="button" class="troch-chip face-chip ${curLead === 15 ? 'active' : ''}" data-face-lead="15">고이송 (HFM 15°)</button>
+                </div>
+                <div class="troch-chips">
+                  <button type="button" class="troch-chip face-chip ${curFaceD === 50 ? 'active' : ''}" data-face-size="50,4">Ø50 · 4날</button>
+                  <button type="button" class="troch-chip face-chip ${curFaceD === 63 ? 'active' : ''}" data-face-size="63,5">Ø63 · 5날</button>
+                  <button type="button" class="troch-chip face-chip ${curFaceD === 80 ? 'active' : ''}" data-face-size="80,6">Ø80 · 6날</button>
+                  <button type="button" class="troch-chip face-chip ${curFaceD === 100 ? 'active' : ''}" data-face-size="100,6">Ø100 · 6날</button>
+                </div>
+                <div class="troch-note">
+                  <strong>인덱서블 정면 커터(${curLead === 45 ? '45° 범용' : curLead === 90 ? '90° 직각' : '15° 고이송'}) 기준:</strong> 권장 절삭폭 <strong>ae 65~75%D</strong> · 커터 중심을 소재 중심에서 약간 오프셋해 하향절삭으로 진입하세요.
+                </div>
+              ` : ''}
+              ${isRamp ? `
+                <div class="troch-chips">
+                  <button type="button" class="troch-chip ramp-chip ${curRampA === 1 ? 'active' : ''}" data-ramp-angle="1">경사 1° (난삭/고경도)</button>
+                  <button type="button" class="troch-chip ramp-chip ${curRampA === 2 ? 'active' : ''}" data-ramp-angle="2">경사 2° (강/표준)</button>
+                  <button type="button" class="troch-chip ramp-chip ${curRampA === 3 ? 'active' : ''}" data-ramp-angle="3">경사 3° (연강)</button>
+                  <button type="button" class="troch-chip ramp-chip ${curRampA === 5 ? 'active' : ''}" data-ramp-angle="5">경사 5° (알루미늄)</button>
+                </div>
+                <div class="troch-note">
+                  <strong>센터커팅 초경 엔드밀 기준:</strong> 바닥날 축방향 부하를 줄이기 위해 <strong>Vc 88% · 이송(fz) 55~65% 감속</strong>이 자동 적용됩니다.
+                  <br/><span style="color:var(--text-muted);">※ 직선 램핑 필요 거리(L)와 1.5D 헬리컬 1회전 피치가 하단 결과에 자동 계산됩니다.</span>
+                </div>
+              ` : ''}
+              ${isRough ? `
+                <div class="troch-chips">
+                  <button type="button" class="troch-chip rough-chip ${rMode === 'side' ? 'active' : ''}" data-rough-mode="side">측면 황삭 (ap 1.2D·ae 40%)</button>
+                  <button type="button" class="troch-chip rough-chip ${rMode === 'heavy' ? 'active' : ''}" data-rough-mode="heavy">중절삭 (ap 1.5D·ae 50%)</button>
+                  <button type="button" class="troch-chip rough-chip ${rMode === 'slot' ? 'active' : ''}" data-rough-mode="slot">홈 라핑 (ap 0.8D·ae 100%)</button>
+                </div>
+                <div class="troch-note">
+                  <strong>파형날(칩브레이커) 초경 라핑 기준:</strong> 절삭 저항을 낮춰 <strong>깊은 ap · 높은 fz</strong>로 빠르게 소재를 제거합니다.
+                  <br/><span style="color:var(--text-muted);">※ 파형날은 벽면에 물결 자국이 남으므로 정삭 여유(0.3~0.5mm)를 남기고 일반 엔드밀로 정삭하세요.</span>
+                </div>
+              ` : ''}
               ${isTroch ? `
                 <div class="troch-chips">
                   <button type="button" class="troch-chip ${state.trochAePct === 5 ? 'active' : ''}" data-troch-pct="5">고속 ae 5%</button>
@@ -4093,8 +4624,11 @@
             fields.push({ key: 'N', label: '회전수 (N)', unit: 'RPM', step: '100', val: d.N, rev: true });
             fields.push({ key: 'F', label: '이송속도 (F)', unit: 'mm/min', step: '10', val: d.F, rev: true });
           }
-          fields.push({ key: 'ap', label: '절삭깊이 (ap)', unit: 'mm', step: '0.1', val: d.ap });
+          fields.push({ key: 'ap', label: state.millStrategy === 'ramping' ? '1회 램핑 깊이 (ap)' : '절삭깊이 (ap)', unit: 'mm', step: '0.1', val: d.ap });
           fields.push({ key: 'ae', label: '절삭폭 (ae)', unit: 'mm', step: '0.1', val: d.ae });
+          if (state.millStrategy === 'ramping') {
+            fields.push({ key: 'rampAngle', label: '램핑 진입각 (α)', unit: '° (deg)', step: '0.5', val: d.rampAngle || 2.0, full: true });
+          }
         } else if (state.mode === 'turn') {
           grooveBar.classList.add('hidden');
           grooveBar.innerHTML = '';
@@ -4136,7 +4670,7 @@
 
         renderAutoCompBar();
         container.innerHTML = fields.map(f => `
-          <div class="field">
+          <div class="field ${f.full ? 'full' : ''}">
             <label class="field-label" for="inp_${f.key}">
               <span>${f.label}</span>
               ${f.rev ? '<span class="badge-mode" style="background:var(--amber-soft);color:var(--amber);">역산 입력</span>' : ''}
@@ -4299,16 +4833,29 @@
                 <div class="out-value-row"><span class="out-value">${fmtInt(res.F)}</span><span class="out-unit">mm/min</span></div>
               </div>
             `;
-            secondaryEl.innerHTML = `
-              <div class="out-box secondary">
-                <div class="out-label">1회전당 이송 (fn)</div>
-                <div class="out-value-row"><span class="out-value">${fmtDec(res.fn, 3)}</span><span class="out-unit">mm/rev</span></div>
-              </div>
-              <div class="out-box secondary">
-                <div class="out-label">재료제거율 (MRR)</div>
-                <div class="out-value-row"><span class="out-value">${fmtDec(res.MRR, 2)}</span><span class="out-unit">cm³/min</span></div>
-              </div>
-            `;
+            if (state.millStrategy === 'ramping') {
+              secondaryEl.innerHTML = `
+                <div class="out-box secondary">
+                  <div class="out-label">직선 램핑 필요 거리 (α ${fmtDec(res.rampAngle, 1)}°)</div>
+                  <div class="out-value-row"><span class="out-value">${fmtDec(res.rampLen, 1)}</span><span class="out-unit">mm (깊이 ${fmtDec(num(state.mill.ap), 2)})</span></div>
+                </div>
+                <div class="out-box secondary">
+                  <div class="out-label">헬리컬 피치 (1.5D 홀 기준)</div>
+                  <div class="out-value-row"><span class="out-value">${fmtDec(res.helicalPitch, 2)}</span><span class="out-unit">mm/rev (중심F ${fmtInt(res.helicalCenterF)})</span></div>
+                </div>
+              `;
+            } else {
+              secondaryEl.innerHTML = `
+                <div class="out-box secondary">
+                  <div class="out-label">1회전당 이송 (fn)</div>
+                  <div class="out-value-row"><span class="out-value">${fmtDec(res.fn, 3)}</span><span class="out-unit">mm/rev</span></div>
+                </div>
+                <div class="out-box secondary">
+                  <div class="out-label">재료제거율 (MRR)</div>
+                  <div class="out-value-row"><span class="out-value">${fmtDec(res.MRR, 2)}</span><span class="out-unit">cm³/min</span></div>
+                </div>
+              `;
+            }
           } else {
             primaryEl.innerHTML = `
               <div class="out-box amber">
@@ -4334,11 +4881,42 @@
 
           const aePct = res.aeRatio;
           const isTroch = state.millStrategy === 'trochoidal';
+          const isRough = state.millStrategy === 'roughing';
+          const isRamp = state.millStrategy === 'ramping';
+          const isFace = state.millStrategy === 'facemill';
           let tipLevel = 'level-ok';
           let tipBadge = `ae/D ${fmtFixed(aePct, 0)}%`;
           let tipRight = '';
           let tipMsg = '반경방향 절입률에 따라 부하와 발열이 달라집니다. 황삭 시 칩 배출을 확보하고, 정삭 시 fz를 낮춰 조도를 맞추세요.';
-          if (isTroch || (aePct > 0 && aePct < 30)) {
+          if (isFace) {
+            const lead = Number(state.faceLeadAngle) || 45;
+            tipLevel = aePct > 85 ? 'level-caution' : 'level-ok';
+            tipBadge = `페이스밀 (${lead}°) · ae/D ${fmtFixed(aePct, 0)}%`;
+            tipRight = `날수 Z${state.mill.Z} · 1회전 ${fmtDec(res.fn, 2)}mm`;
+            tipMsg = lead === 15
+              ? '고이송(HFM 15°) 커터는 절입 깊이(ap)를 0.5~0.8mm로 얕게 유지하면서 높은 날당 이송(fz)으로 가공하는 방식입니다. 에어블로 건식 가공으로 열충격을 방지하세요.'
+              : lead === 90
+                ? '90° 직각 커터는 반경방향 절삭력이 크므로 기계 강성에 맞춰 ap를 조절하고, 얇은 벽면이나 직각 단차 가공에 활용하세요.'
+                : '45° 페이스밀은 진입 시 충격이 적고 칩이 얇아져 높은 이송에 유리합니다. 커터 직경의 65~75% 폭(ae)으로 오프셋 배치하면 수명과 표면조도가 가장 안정적입니다.';
+          } else if (isRamp) {
+            const maxSafeAngle = matSpec.highHard ? 1.5 : matSpec.hard ? 2.5 : (mat.id === 'al' || mat.id === 'copper') ? 7.0 : 3.5;
+            const angleTooSteep = res.rampAngle > maxSafeAngle + 0.05;
+            tipLevel = angleTooSteep ? 'level-high' : 'level-ok';
+            tipBadge = angleTooSteep
+              ? `⚠ 진입각 과다 (권장 ≤ ${maxSafeAngle}°)`
+              : `램핑 진입 · α ${fmtDec(res.rampAngle, 1)}°`;
+            tipRight = `직선 L ${fmtDec(res.rampLen, 1)}mm · 피치 ${fmtDec(res.helicalPitch, 2)}mm`;
+            tipMsg = angleTooSteep
+              ? `현재 소재(${mat.name}) 기준 진입각 ${fmtDec(res.rampAngle, 1)}°는 바닥날 파손·칩 막힘 위험이 높습니다. 진입각을 ${maxSafeAngle}° 이하로 낮추고 센터커팅 엔드밀과 충분한 에어블로/절삭유를 사용하세요.`
+              : `센터커팅(Center-cutting) 엔드밀을 사용하세요. 헬리컬 램핑(권장 홀 1.2~2.0D) 시 공구 중심 이송을 외주 기준 대비 줄여(1.5D 기준 F${fmtInt(res.helicalCenterF)}) 과부하를 막고, 목표 깊이 도달 후 1회 수평 패스로 바닥을 정리하세요.`;
+          } else if (isRough) {
+            tipLevel = aePct >= 85 ? 'level-caution' : 'level-ok';
+            tipBadge = `라핑(파형날) · ae/D ${fmtFixed(aePct, 0)}%`;
+            tipRight = `ap/D ${fmtFixed(res.D > 0 ? num(state.mill.ap) / res.D : 0, 2)}D`;
+            tipMsg = aePct >= 85
+              ? '홈(슬롯) 라핑 구간입니다. 파형날로 칩이 분단되므로 일반 엔드밀보다 부하가 적으나, 충분한 에어블로·절삭유로 홈 내부 칩 재절삭을 막고 ap는 0.8D 이내로 유지하세요.'
+              : '파형날 칩브레이커 특성상 칩이 작게 끊어져 깊은 절입과 높은 이송이 가능합니다. 벽면·바닥에 정삭 여유(0.3~0.5mm)를 남기고 일반 엔드밀로 마무리하세요.';
+          } else if (isTroch || (aePct > 0 && aePct < 30)) {
             const hexVal = res.hex || res.fz;
             const kCtVal = res.kCt || 1;
             tipLevel = isTroch ? 'level-ok' : 'level-caution';
@@ -4506,14 +5084,25 @@
             if (t.mode !== mode) return false;
             if (!t.mats.includes(matId)) return false;
             if (t.ht && !t.ht.includes(effectiveHt)) return false;
-            if (mode === 'mill' && t.strategies && !t.strategies.includes(strat)) return false;
+            const lookupStrat = (mode === 'mill' && strat === 'ramping') ? 'normal' : strat;
+            if (mode === 'mill' && t.strategies && !t.strategies.includes(lookupStrat)) return false;
             if (originFilter !== 'all' && t.origin !== originFilter) return false;
-            const p = t.getParams(matId, effectiveHt, strat, D);
+            const p = t.getParams(matId, effectiveHt, lookupStrat, D);
             return !!p;
           })
           .map(t => {
-            const rawP = t.getParams(matId, effectiveHt, strat, D);
+            const lookupStrat = (mode === 'mill' && strat === 'ramping') ? 'normal' : strat;
+            const rawP = t.getParams(matId, effectiveHt, lookupStrat, D);
             const matSpec = getMatSpec(mat, effectiveHt);
+            if (mode === 'mill' && strat === 'ramping') {
+              const rampP = {
+                Vc: Math.max(10, roundTo(rawP.Vc * 0.88, 0)),
+                fz: Math.max(0.005, roundTo(rawP.fz * (matSpec.hard ? 0.55 : 0.65), 4)),
+                ap: Math.max(0.2, roundTo(D * (matSpec.highHard ? 0.15 : matSpec.hard ? 0.25 : 0.35), 2)),
+                ae: roundTo(D, 2)
+              };
+              return { tool: t, params: rampP };
+            }
             const adjP = adjustParamsForStage(mode, rawP, state.cutStage, D, {
               highHard: !!matSpec.highHard,
               isTroch: mode === 'mill' && strat === 'trochoidal'
@@ -4570,7 +5159,7 @@
         const recs = getRecommendedTools(false);
         const mat = MATERIALS.find(m => m.id === state.materialId) || MATERIALS[1];
         const htStr = mat.heatTreatable ? (state.heatState === 'post' ? ' · 열처리 후' : ' · 열처리 전') : '';
-        const stratStr = state.mode === 'mill' ? (state.millStrategy === 'trochoidal' ? ' · 트로코이달' : ' · 일반') : '';
+        const stratStr = state.mode === 'mill' ? (state.millStrategy === 'trochoidal' ? ' · 트로코이달' : state.millStrategy === 'roughing' ? ' · 라핑(파형)' : state.millStrategy === 'ramping' ? ` · 램핑(${fmtDec(state.mill.rampAngle || 2, 1)}°)` : state.millStrategy === 'facemill' ? ` · 페이스밀(${state.faceLeadAngle}°)` : ' · 일반') : '';
         const stageStr = isStageApplicable(state.mode) ? ` · ${STAGE_LABELS[state.cutStage || 'rough']}` : '';
         metaEl.textContent = `${MODE_LABELS[state.mode]} · ${mat.name}${htStr}${stageStr}${stratStr} (${recs.length}종)`;
 
@@ -4783,7 +5372,7 @@
         // 6) General mode keyword hints
         if (!parsed.inferredMode) {
           if (/(드릴|DRILL|SF50|DH4|ADO|860|SD3D|SD5D)/i.test(q)) parsed.inferredMode = 'drill';
-          else if (/(엔드밀|밀링|ENDMILL|V7|Z-?STAR|ZAMUS|X-?PRO|H-?PRO|A-?PRO|SSEH|SQM|PLURA|CHATTER|ALU-?POWER|TITANOX|4G)/i.test(q)) parsed.inferredMode = 'mill';
+          else if (/(엔드밀|밀링|페이스밀|정면커터|커터|FACEMILL|SEMT|SEKT|APKT|APMT|RM4|FM45|CHASEOCTO|HELIOCTO|R245|R390|라핑|파형|램핑|헬리컬|RAMPING|HELICAL|ROUGHING|ENDMILL|V7|Z-?STAR|ZAMUS|X-?PRO|H-?PRO|A-?PRO|R-?PRO|SSEH|SQM|SRM|ZR404|4RF|E5075|UVX|PLURA|CHATTER|ALU-?POWER|TITANOX|4G)/i.test(q)) parsed.inferredMode = 'mill';
           else if (/(그루빙|그루브|홈바이트|절단|PENTA|MGMN|MGT|TDJ|TDQ|COROCUT|GMR|GMM|GROOVE)/i.test(q)) parsed.inferredMode = 'groove';
           else if (/(선삭|바이트|인서트|선반|NC30|PC9030|TT81|TT9080|VP15|GC43|KBN|KB90|H01|K10)/i.test(q)) parsed.inferredMode = 'turn';
         }
@@ -4940,7 +5529,7 @@
           if (modeF !== 'all' && t.mode !== modeF) return;
           if (!t.mats.includes(mat.id)) return;
           if (t.ht && !t.ht.includes(effectiveHt)) return;
-          const strat = t.mode === 'mill' ? 'normal' : undefined;
+          const strat = t.mode === 'mill' ? ((t.strategies && t.strategies.length === 1) ? t.strategies[0] : 'normal') : undefined;
           const rawP = t.getParams(mat.id, effectiveHt, strat, effD);
           if (!rawP) return;
           const score = scoreToolMatch(t, state.searchQuery, parsed);
@@ -5111,7 +5700,8 @@
           state[targetMode].D = effD;
           if (targetMode === 'mill') {
             state.mill.Z = effZ;
-            state.millStrategy = 'normal';
+            state.millStrategy = (tool.strategies && tool.strategies.length === 1) ? tool.strategies[0] : /(램핑|헬리컬|ramping|helical)/i.test(state.searchQuery) ? 'ramping' : 'normal';
+            if (state.millStrategy === 'roughing' && state.cutStage === 'finish') state.cutStage = 'rough';
           } else if (targetMode === 'drill' && parsed.ldFactor) {
             state.drill.L = roundTo(effD * parsed.ldFactor, 1);
           } else if (targetMode === 'groove') {
@@ -5132,7 +5722,8 @@
           state[estMode].D = effD;
           if (estMode === 'mill') {
             state.mill.Z = effZ;
-            state.millStrategy = 'normal';
+            state.millStrategy = /(페이스밀|정면커터|커터|facemill|semt|sekt|apkt|rm4|fm45|r245|r390)/i.test(state.searchQuery) ? 'facemill' : /(라핑|파형|roughing)/i.test(state.searchQuery) ? 'roughing' : /(램핑|헬리컬|ramping|helical)/i.test(state.searchQuery) ? 'ramping' : 'normal';
+            if (state.millStrategy === 'roughing' && state.cutStage === 'finish') state.cutStage = 'rough';
           } else if (estMode === 'drill' && parsed.ldFactor) {
             state.drill.L = roundTo(effD * parsed.ldFactor, 1);
           } else if (estMode === 'groove') {
@@ -5205,7 +5796,7 @@
                 <div class="saved-tags">
                   <span class="tag tag-mode">${escapeHtml(modeLabel)}</span>
                   <span class="tag tag-mat">${escapeHtml(matName)}</span>
-                  ${item.millStrategy === 'trochoidal' ? `<span class="tag tag-troch">트로코이달${item.trochAePct ? ' ' + item.trochAePct + '%' : ''}</span>` : ''}
+                  ${item.millStrategy === 'trochoidal' ? `<span class="tag tag-troch">트로코이달${item.trochAePct ? ' ' + item.trochAePct + '%' : ''}</span>` : item.millStrategy === 'roughing' ? '<span class="tag tag-roughing">라핑(파형)</span>' : item.millStrategy === 'ramping' ? '<span class="tag tag-ramping">램핑(진입)</span>' : item.millStrategy === 'facemill' ? '<span class="tag tag-facemill">페이스밀</span>' : ''}
                   ${item.heatState === 'pre' ? '<span class="tag tag-ht-pre">열처리 전</span>' : item.heatState === 'post' ? '<span class="tag tag-ht-post">열처리 후</span>' : ''}
                   ${item.cutStage ? `<span class="tag tag-stage-${escapeHtml(item.cutStage)}">${escapeHtml(STAGE_LABELS[item.cutStage] || item.cutStage)}</span>` : ''}
                   ${item.selectedToolName ? `<span class="tag tag-tool">${escapeHtml(item.selectedToolName)}</span>` : ''}
@@ -5298,16 +5889,114 @@
         state.mill.fz = roundTo(t.hex * kCt, 4);
       }
 
-      function setMillStrategy(nextStrategy, nextPct) {
+      function applyRoughingValues(mat, spec) {
+        const D = Math.max(0.5, num(state.mill.D));
+        const rMode = state.roughMode || 'side';
+        const isHard = !!spec.hard;
+        const isHighHard = !!spec.highHard;
+        let apF = isHighHard ? 0.35 : isHard ? 1.0 : 1.2;
+        let aeF = isHighHard ? 0.25 : isHard ? 0.35 : 0.40;
+        let vcMul = 0.90;
+        let fzMul = 1.30;
+
+        if (rMode === 'heavy') {
+          apF = isHighHard ? 0.45 : isHard ? 1.2 : 1.5;
+          aeF = isHighHard ? 0.30 : isHard ? 0.45 : 0.50;
+          vcMul = 0.85;
+          fzMul = 1.25;
+        } else if (rMode === 'slot') {
+          apF = isHighHard ? 0.25 : isHard ? 0.6 : 0.8;
+          aeF = 1.0;
+          vcMul = 0.80;
+          fzMul = 1.05;
+        }
+        state.mill.ap = Math.max(0.2, roundTo(D * apF, 2));
+        state.mill.ae = Math.max(0.2, roundTo(D * aeF, 2));
+        state.mill.Vc = Math.max(10, roundTo(spec.mill.Vc * vcMul, 0));
+        state.mill.fz = Math.max(0.01, roundTo(spec.mill.fz * fzMul, 4));
+      }
+
+      function applyRampingValues(mat, spec, overrideAngle) {
+        const D = Math.max(0.5, num(state.mill.D));
+        const defaultAngle = spec.highHard ? 1.0 : spec.hard ? 1.5 : (mat.id === 'al' || mat.id === 'copper') ? 4.0 : 2.0;
+        const angle = (typeof overrideAngle === 'number' && overrideAngle > 0) ? overrideAngle : defaultAngle;
+        const anglePenalty = angle > 3 ? 0.92 : 1.0;
+        const fzMul = (spec.hard ? 0.55 : 0.65) * anglePenalty;
+        const apF = spec.highHard ? 0.15 : spec.hard ? 0.25 : 0.35;
+        state.mill.rampAngle = angle;
+        state.mill.ap = Math.max(0.2, roundTo(D * apF, 2));
+        state.mill.ae = roundTo(D, 2);
+        state.mill.Vc = Math.max(10, roundTo(spec.mill.Vc * 0.88, 0));
+        state.mill.fz = Math.max(0.005, roundTo(spec.mill.fz * fzMul, 4));
+      }
+
+      function applyFaceMillValues(mat, spec, stage) {
+        const D = Math.max(25, num(state.mill.D) < 30 ? 63 : num(state.mill.D));
+        const lead = Number(state.faceLeadAngle) || 45;
+        const b = getFaceMillBase(mat.id, state.heatState);
+        let vc = b.Vc;
+        let fz = b.fz;
+        let ap = b.ap;
+        let ae = roundTo(D * 0.70, 1);
+
+        if (lead === 45) {
+          fz = roundTo(b.fz * 1.12, 3);
+        } else if (lead === 90) {
+          vc = roundTo(b.Vc * 0.92, 0);
+          fz = roundTo(b.fz * 0.90, 3);
+          ae = roundTo(D * 0.65, 1);
+        } else if (lead === 15) {
+          vc = roundTo(b.Vc * 1.05, 0);
+          fz = roundTo(Math.min(0.8, b.fz * 2.6), 3);
+          ap = spec.highHard ? 0.3 : spec.hard ? 0.5 : 0.7;
+          ae = roundTo(D * 0.70, 1);
+        }
+
+        if (stage === 'semi') {
+          vc = roundTo(vc * 1.10, 0);
+          fz = roundTo(fz * 0.75, 3);
+          ap = roundTo(Math.max(0.25, ap * 0.55), 2);
+        } else if (stage === 'finish') {
+          vc = roundTo(vc * 1.22, 0);
+          fz = roundTo(Math.max(0.03, fz * 0.45), 3);
+          ap = roundTo(Math.min(0.4, Math.max(0.15, ap * 0.2)), 2);
+        }
+
+        state.mill.D = D;
+        state.mill.Vc = vc;
+        state.mill.fz = fz;
+        state.mill.ap = ap;
+        state.mill.ae = ae;
+      }
+
+      function setMillStrategy(nextStrategy, nextParam) {
         const mat = MATERIALS.find(m => m.id === state.materialId) || MATERIALS[1];
         const spec = getMatSpec(mat, state.heatState);
+        const prevStrategy = state.millStrategy;
+        // 엔드밀 <-> 페이스밀 전환 시 직경·날수 자동 보존/복원
+        if (nextStrategy === 'facemill' && prevStrategy !== 'facemill') {
+          if (num(state.mill.D) <= 32) {
+            state.lastEndmillD = num(state.mill.D) || 10.0;
+            state.lastEndmillZ = Math.max(1, Math.round(num(state.mill.Z) || 4));
+            state.mill.D = 63;
+            state.mill.Z = 5;
+          }
+        } else if (nextStrategy !== 'facemill' && prevStrategy === 'facemill') {
+          if (num(state.mill.D) >= 40) {
+            state.mill.D = state.lastEndmillD || 10.0;
+            state.mill.Z = state.lastEndmillZ || 4;
+          }
+        }
         state.millStrategy = nextStrategy;
         state.selectedToolId = null;
         state.selectedToolName = '';
-        if (nextPct !== undefined) state.trochAePct = nextPct;
-        else if (nextStrategy === 'trochoidal' && !nextPct) {
-          // pick sensible default stepover based on material hardness
-          state.trochAePct = spec.hard ? 7 : 10;
+        if (nextStrategy === 'trochoidal') {
+          if (typeof nextParam === 'number') state.trochAePct = nextParam;
+          else state.trochAePct = spec.hard ? 7 : 10;
+        } else if (nextStrategy === 'roughing') {
+          if (typeof nextParam === 'string') state.roughMode = nextParam;
+          // 라핑 공구는 황삭 전용이므로 정삭 선택 중이었다면 황삭으로 자동 전환
+          if (state.cutStage === 'finish') state.cutStage = 'rough';
         }
         lastClampedNote = '';
         const D = Math.max(0.5, num(state.mill.D));
@@ -5319,6 +6008,15 @@
           state.mill.fz = adj.fz;
           state.mill.ap = adj.ap;
           state.mill.ae = adj.ae;
+        } else if (nextStrategy === 'roughing') {
+          applyRoughingValues(mat, spec);
+        } else if (nextStrategy === 'ramping') {
+          applyRampingValues(mat, spec, typeof nextParam === 'number' ? nextParam : undefined);
+        } else if (nextStrategy === 'facemill') {
+          if (typeof nextParam === 'number' && [45, 90, 15].includes(nextParam)) {
+            state.faceLeadAngle = nextParam;
+          }
+          applyFaceMillValues(mat, spec, st);
         } else {
           const baseMill = {
             Vc: spec.mill.Vc,
@@ -5343,9 +6041,16 @@
         renderInputs();
         renderOutputs();
         renderTools();
+        const rLabels = { side: '측면 황삭', heavy: '중절삭', slot: '홈 라핑' };
         showToast(nextStrategy === 'trochoidal'
           ? `트로코이달 조건 적용 (ae ${state.trochAePct}%D · 칩씨닝 보정)`
-          : '일반 밀링 표준 조건으로 전환됨');
+          : nextStrategy === 'roughing'
+            ? `라핑(파형날) 조건 적용 (${rLabels[state.roughMode || 'side']})`
+            : nextStrategy === 'ramping'
+              ? `램핑 진입 조건 적용 (경사 ${fmtDec(state.mill.rampAngle, 1)}° · 이송 감속)`
+              : nextStrategy === 'facemill'
+                ? `페이스밀 조건 적용 (Ø${fmtDec(state.mill.D, 0)} · ${state.faceLeadAngle}° 커터)`
+                : '일반 밀링 표준 조건으로 전환됨');
       }
 
       function applyPresetValues(mat, toastMsg) {
@@ -5362,6 +6067,9 @@
         } else if (state.mode === 'mill') {
           const D = Math.max(0.5, num(state.mill.D));
           const isTroch = state.millStrategy === 'trochoidal';
+          const isRough = state.millStrategy === 'roughing';
+          const isRamp = state.millStrategy === 'ramping';
+          const isFace = state.millStrategy === 'facemill';
           if (isTroch) {
             applyTrochoidalValues(mat, spec);
             const adj = adjustParamsForStage('mill', { Vc: state.mill.Vc, fz: state.mill.fz, ap: state.mill.ap, ae: state.mill.ae }, st, D, { highHard: !!spec.highHard, isTroch: true });
@@ -5369,6 +6077,12 @@
             state.mill.fz = adj.fz;
             state.mill.ap = adj.ap;
             state.mill.ae = adj.ae;
+          } else if (isRough) {
+            applyRoughingValues(mat, spec);
+          } else if (isRamp) {
+            applyRampingValues(mat, spec);
+          } else if (isFace) {
+            applyFaceMillValues(mat, spec, st);
           } else {
             const baseMill = {
               Vc: spec.mill.Vc,
@@ -5535,7 +6249,7 @@
           return `${prefix}드릴링(${mat.name}${htTag}${toolTag}) Ø${fmtDec(r.D, 2)} L${fmtDec(num(d.L), 1)}(${fmtFixed(r.LD, 1)}D) | N ${fmtInt(r.N)} RPM | F ${fmtInt(r.F)} mm/min | Vc ${fmtDec(r.Vc, 1)} | fn ${fmtDec(r.fn, 3)}`;
         }
         if (state.mode === 'mill') {
-          const stratTag = state.millStrategy === 'trochoidal' ? ` · 트로코이달(${state.trochAePct}%)` : '';
+          const stratTag = state.millStrategy === 'trochoidal' ? ` · 트로코이달(${state.trochAePct}%)` : state.millStrategy === 'roughing' ? ' · 라핑(파형)' : state.millStrategy === 'ramping' ? ` · 램핑(${fmtDec(d.rampAngle || 2, 1)}°)` : state.millStrategy === 'facemill' ? ` · 페이스밀(${state.faceLeadAngle}°)` : '';
           return `${prefix}밀링(${mat.name}${htTag}${stageTag}${stratTag}${toolTag}) Ø${fmtDec(r.D, 2)} Z${d.Z} ap${d.ap} ae${d.ae} | N ${fmtInt(r.N)} RPM | F ${fmtInt(r.F)} mm/min | Vc ${fmtDec(r.Vc, 1)} | fz ${fmtDec(r.fz, 4)} | MRR ${fmtDec(r.MRR, 2)} cm³/min`;
         }
         if (state.mode === 'turn') {
@@ -5688,6 +6402,29 @@
         const pctBtn = e.target.closest('[data-troch-pct]');
         if (pctBtn) {
           setMillStrategy('trochoidal', Number(pctBtn.dataset.trochPct));
+          return;
+        }
+        const roughBtn = e.target.closest('[data-rough-mode]');
+        if (roughBtn) {
+          setMillStrategy('roughing', roughBtn.dataset.roughMode);
+          return;
+        }
+        const rampBtn = e.target.closest('[data-ramp-angle]');
+        if (rampBtn) {
+          setMillStrategy('ramping', Number(rampBtn.dataset.rampAngle));
+          return;
+        }
+        const leadBtn = e.target.closest('[data-face-lead]');
+        if (leadBtn) {
+          setMillStrategy('facemill', Number(leadBtn.dataset.faceLead));
+          return;
+        }
+        const sizeBtn = e.target.closest('[data-face-size]');
+        if (sizeBtn) {
+          const parts = sizeBtn.dataset.faceSize.split(',');
+          state.mill.D = Number(parts[0]) || 63;
+          state.mill.Z = Number(parts[1]) || 5;
+          setMillStrategy('facemill');
         }
       });
 
@@ -5718,15 +6455,15 @@
         lastClampedNote = '';
 
         if (state.mode === 'mill' && state.direction === 'forward') {
-          if (key === 'ap' || key === 'ae' || key === 'D') {
-            if (applyAutoCompForCurrentMode()) renderAutoCompBar();
+          if (key === 'ap' || key === 'ae' || key === 'D' || key === 'rampAngle') {
+            if (applyAutoCompForCurrentMode(key)) renderAutoCompBar();
           } else if (key === 'Vc' || key === 'fz') {
             captureCompBase('mill');
             renderAutoCompBar();
           }
         } else if (state.mode === 'turn' && state.direction === 'forward') {
           if (key === 'ap') {
-            if (applyAutoCompForCurrentMode()) renderAutoCompBar();
+            if (applyAutoCompForCurrentMode(key)) renderAutoCompBar();
           } else if (key === 'Vc' || key === 'fn') {
             captureCompBase('turn');
             renderAutoCompBar();
@@ -5810,7 +6547,7 @@
         if (found.materialId) state.materialId = found.materialId;
         if (found.heatState === 'pre' || found.heatState === 'post') state.heatState = found.heatState;
         if (['rough', 'semi', 'finish'].includes(found.cutStage)) state.cutStage = found.cutStage;
-        if (found.millStrategy === 'normal' || found.millStrategy === 'trochoidal') state.millStrategy = found.millStrategy;
+        if (['normal', 'roughing', 'trochoidal', 'ramping', 'facemill'].includes(found.millStrategy)) state.millStrategy = found.millStrategy;
         if (Number.isFinite(Number(found.trochAePct)) && Number(found.trochAePct) > 0) state.trochAePct = Number(found.trochAePct);
         state.selectedToolId = found.selectedToolId || null;
         state.selectedToolName = found.selectedToolName || '';
